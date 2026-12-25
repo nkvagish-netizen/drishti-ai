@@ -1,15 +1,15 @@
-# 🎥 Computer Vision Studio
+# ◈ DRISHTI AI (दृष्टि) — Intelligent Computer Vision Studio
 
 <div align="center">
 
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.11.9-blue?logo=python&logoColor=white)](https://www.python.org/)
+[![Version](https://img.shields.io/badge/Version-2.0.0-00C2FF)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.32%2B-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Camillo4eyes/computer-vision-studio/blob/main/notebooks/Computer_Vision_Studio_Demo.ipynb)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.60.0-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io)
 
-**A real-time, multi-task Computer Vision application built with Streamlit, OpenCV, YOLOv8 and MediaPipe.**
+**DRISHTI AI — Intelligent Computer Vision Studio built with Streamlit, PyTorch CUDA, YOLOv8, MediaPipe, and OpenCV.**
 
-*Apply 11 different CV algorithms on webcam streams, uploaded videos or images — switch tasks on the fly or combine multiple tasks simultaneously.*
+*Run 11 GPU-accelerated and classical CV pipelines across live webcam streams, camera snapshots, uploaded videos, and images — with categorized workspaces, Combined Mode (Grid & Overlay), and PNG/JSON/MP4 result export.*
 
 </div>
 
@@ -17,194 +17,193 @@
 
 ## ✨ Features
 
-| Task | Technology | Description |
-|------|-----------|-------------|
-| 🔍 **Object Detection** | YOLOv8n | Detect and locate 80 COCO objects with bounding boxes |
-| 🎭 **Instance Segmentation** | YOLOv8n-seg | Unique colour mask per object instance |
-| 🧬 **Semantic Segmentation** | YOLOv8n-seg + colormap | Per-class colour overlay with configurable colormaps |
-| 🏃 **Pose Estimation** | YOLOv8n-pose | 17-keypoint skeleton detection for humans |
-| 🏷️ **Image Classification** | YOLOv8n-cls | Top-K ImageNet category predictions with probability bars |
-| 👤 **Face Detection** | MediaPipe | Bounding boxes and 6 facial landmarks |
-| 🎭 **Face Mesh** | MediaPipe | 468 facial landmarks + mesh tessellation |
-| ✋ **Hand Tracking** | MediaPipe | 21 hand landmarks and connection drawing |
-| 📐 **Edge Detection** | OpenCV | Canny, Sobel and Laplacian edge detectors |
-| 🌊 **Optical Flow** | OpenCV Farneback | Dense motion estimation with HSV or arrow visualisation |
-| 🎨 **Style Transfer** | OpenCV DNN | Fast neural style transfer (Mosaic, Candy, Udnie, …) |
+| Category | Task | Engine | Description |
+|----------|------|--------|-------------|
+| Detection & Segmentation | **Object Detection** | YOLOv8n (`cuda`/`cpu`) | Detect and locate 80 COCO objects with clipped bounding boxes & badges |
+| Detection & Segmentation | **Instance Segmentation** | YOLOv8n-seg | Per-instance aligned binary masks, contours, and confidence badges |
+| Detection & Segmentation | **Semantic Segmentation** | YOLOv8n-seg + LUT | Per-class colormap overlay reserving `0` strictly for background |
+| Human Understanding | **Pose Estimation** | YOLOv8n-pose | 17-keypoint skeleton detection with keypoint confidence filtering |
+| Human Understanding | **Face Detection** | MediaPipe | Clipped bounding boxes and 6 facial landmarks |
+| Human Understanding | **Face Mesh** | MediaPipe | 468 facial landmarks + boundary-safe mesh tessellation |
+| Human Understanding | **Hand Tracking** | MediaPipe | 21 hand landmarks and connection drawing |
+| Image Intelligence | **Image Classification** | YOLOv8n-cls | Adaptive Top-K ImageNet predictions and formatted probability metadata |
+| Image Intelligence | **Edge Detection** | OpenCV | Canny (validated thresholds), normalized Sobel and Laplacian gradients |
+| Image Intelligence | **Optical Flow** | OpenCV Farneback | Dense motion estimation with noise-stabilized HSV or filtered arrows |
+| Image Intelligence | **Style Transfer** | OpenCV DNN | Cached local Torch7 style transfer (`.t7` weights in `models/`) |
 
-### Additional capabilities
-- **3 input sources:** 📹 Live Webcam · 🎬 Video Upload · 🖼️ Image Upload
-- **Real-time task switching** via sidebar buttons — no restart required
-- **Combined Mode** — run 2–4 tasks simultaneously in a responsive 2-column grid
-- **Overlay mode** — compose all selected tasks onto a single frame
-- **Per-task settings** — confidence thresholds, colours, algorithm parameters
-- **FPS counter** — live performance monitoring
+### Platform Capabilities
+- **Overview & Categorized Workspace:** Landing status dashboard (CUDA/GPU hardware telemetry + 11 categorized capability cards) and Single-Task / Combined Mode workspace.
+- **Four Input Sources:** Live Webcam (`WebcamCaptureWorker` threaded persistent stream), Camera Snapshot (deduplicated per capture), Video File Upload (Play/Pause/Restart + temp cleanup), and Image File Upload.
+- **Combined Mode:** Run 2–4 tasks simultaneously in **Grid View** or **Overlay View**, retaining the last rendered output across video pause and EOF.
+- **Result Export:** Non-disruptive download of annotated **PNG** images, structured inference **JSON** metadata, and finalized **MP4** processed clips.
 
 ---
 
-## 🚀 Quick Start
+## 📸 Screenshots
 
-### 1. Clone the repository
+### Overview Dashboard
+*Hardware telemetry (`CUDA Ready`, GPU accelerator identity, active input source) and categorized task cards for Single-Task or Combined Mode.*
 
-```bash
-git clone https://github.com/Camillo4eyes/computer-vision-studio.git
-cd computer-vision-studio
-```
+![DRISHTI AI Overview Dashboard](assets/demo_overview_dashboard.png)
 
-### 2. Create a virtual environment (recommended)
+### Live Combined Mode (Grid View)
+*Real-time multi-task webcam inference running Pose Estimation (`cuda:0`), Face Detection (`cpu`), Face Mesh (`cpu`), and Hand Tracking (`cpu`) simultaneously.*
 
-```bash
-python -m venv .venv
-source .venv/bin/activate      # Linux / macOS
-# .venv\Scripts\activate       # Windows
-```
-
-### 3. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 4. Run the application
-
-```bash
-streamlit run app.py
-```
-
-The app will open automatically at `http://localhost:8501`.
+![DRISHTI AI Combined Mode Grid](assets/demo_combined_grid.png)
 
 ---
 
-## 🎮 Usage
+## 🚀 Fresh-Clone Setup (Python 3.11.9)
 
-### Input Sources
+See [ENVIRONMENT.md](ENVIRONMENT.md) for detailed Windows RTX 4060 CUDA `13.2` notes and troubleshooting. Standard `pip install -e .` is intentionally unsupported because PyTorch CUDA wheels require PyTorch's extra index and `ultralytics` must be installed with `--no-deps` so `opencv-python` does not overwrite `opencv-contrib-python`.
 
-| Source | How to use |
-|--------|-----------|
-| 📹 **Webcam** | Select _Webcam_ in the sidebar and click the camera button |
-| 🎬 **Video Upload** | Select _Video Upload_, upload a `.mp4`/`.avi`/`.mov`/`.mkv` file, press ▶ Play |
-| 🖼️ **Image Upload** | Select _Image Upload_ and upload a `.jpg`/`.png`/`.webp` file |
+### 1. Create Isolated Virtual Environment
 
-### Single Task Mode
+```powershell
+git clone https://github.com/nkvagish-netizen/drishti-ai.git
+cd drishti-ai
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+```
 
-1. Open the sidebar
-2. Select the desired task from the list (Object Detection, Pose Estimation, etc.)
-3. Expand **Task Settings** to fine-tune parameters
-4. The processed frame is displayed in the main area with result metadata
+### 2. Install PyTorch (CUDA 13.2 GPU vs CPU Fallback)
 
-### Combined Mode
+**NVIDIA GPU (RTX 4060 / CUDA 13.2):**
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-input `
+  "torch==2.16.0+cu132" `
+  "torchvision==0.29.2+cu132" `
+  "numpy==1.26.4" `
+  --extra-index-url https://download.pytorch.org/whl/cu132
+```
 
-1. Toggle **🔀 Combined Mode** in the sidebar
-2. Check 2–4 tasks you want to run simultaneously
-3. Optionally enable **Overlay** to compose all results on a single frame
-4. Results are shown in a 2-column grid, one cell per task
+**CPU-Only Fallback:**
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-input `
+  "torch==2.16.0" `
+  "torchvision==0.29.2" `
+  "numpy==1.26.4" `
+  --index-url https://download.pytorch.org/whl/cpu
+```
+
+### 3. Install Application & Ultralytics Dependencies
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install --no-input `
+  "pillow==12.3.0" "protobuf==4.25.9" "jax==0.7.1" "jaxlib==0.7.1" "ml-dtypes==0.5.4" `
+  "opencv-contrib-python==4.11.0.86" "mediapipe==0.10.21" "streamlit==1.60.0" `
+  "requests==2.34.2" "psutil==7.2.2" "nvidia-ml-py==13.620.70" `
+  "ultralytics-thop==2.2.6" "ultralytics-platform==0.2.21"
+
+# Install Ultralytics with --no-deps to prevent opencv-python/opencv-contrib-python conflict
+.\.venv\Scripts\python.exe -m pip install --no-input --no-deps "ultralytics==8.4.254"
+
+# Optional development/testing dependency
+.\.venv\Scripts\python.exe -m pip install --no-input "pytest==9.2.0"
+```
+
+### 4. Launch DRISHTI AI
+
+```powershell
+.\.venv\Scripts\python.exe -B -m streamlit run app.py
+```
+
+The application launches at `http://localhost:8501`.
+
+---
+
+## 🧠 Model Weights & Offline Behavior
+
+- **YOLOv8 Models (`.pt`):** Object Detection (`yolov8n.pt`), Segmentation (`yolov8n-seg.pt`), Pose (`yolov8n-pose.pt`), and Classification (`yolov8n-cls.pt`) are excluded from Git via `.gitignore`. On a fresh clone, Ultralytics downloads the requested `.pt` weights on first inference (internet required), or you can pre-place them in the repository root for offline use.
+- **Style Transfer Models (`models/*.t7`):** Inference never downloads weights over the network. Style Transfer loads local Torch7 `.t7` weights from `models/` (currently **`Mosaic`** via `models/mosaic.t7`). Place any additional styles (`candy.t7`, `udnie.t7`, `rain-princess.t7`, `la_muse.t7`, `the_scream.t7`, `feathers.t7`) in `models/` using the URLs listed in `config.py`; missing styles show an explicit offline path/error message.
+- **MediaPipe Models:** `FaceDetection`, `FaceMesh`, and `Hands` graphs are bundled inside `mediapipe==0.10.21` and run offline on CPU.
+
+---
+
+## ⚠️ Known Limitations
+
+- **Python `3.11.x` Required:** `mediapipe==0.10.21` (`mp.solutions`) and pinned runtime wheels require Python `3.11` (`3.11.9` verified).
+- **YOLO CUDA with CPU Fallback:** All five YOLOv8 tasks automatically execute on CUDA (`cuda:0`) when a compatible NVIDIA GPU is available and fall back to CPU otherwise.
+- **MediaPipe & OpenCV Execute on CPU:** MediaPipe (`Face Detection`, `Face Mesh`, `Hand Tracking`) and OpenCV (`Edge Detection`, `Optical Flow`, `Style Transfer`) run on CPU; prebuilt OpenCV wheels are CPU-only.
+- **YOLO Weights Excluded from Git:** `.pt` model files (`yolov8n*.pt`) are downloaded separately by Ultralytics on first use (or pre-placed locally for offline execution).
+- **Style Transfer Local Weight Bundle:** Only the **`Mosaic`** model (`models/mosaic.t7`) is currently used offline unless additional `.t7` styles from `config.py` are manually placed in `models/`.
 
 ---
 
 ## 🏗️ Architecture
 
 ```
-computer-vision-studio/
-├── app.py                   # Streamlit entry point
-├── config.py                # Global constants (colours, model names, COCO classes)
-├── requirements.txt
-├── setup.py
+drishti-ai/
+├── .gitattributes           # Line-ending rules for source/docs/binaries
+├── .gitignore               # Excludes .venv, caches, secrets, and weights
+├── .streamlit/config.toml   # Dark graphite Streamlit theme
+├── app.py                   # DRISHTI AI Streamlit entry point
+├── config.py                # Branding, task categories, constants & COCO classes
+├── ENVIRONMENT.md           # Detailed CUDA 13.2 & CPU setup guide
+├── LICENSE                  # MIT License
+├── README.md                # Project documentation
+├── requirements.txt         # Pinned runtime dependencies
+├── requirements-dev.txt     # Testing dependencies
+├── setup.py                 # Package metadata (references ENVIRONMENT.md setup)
+├── assets/                  # Demo screenshots (demo_*.png) & asset guide
+├── models/                  # Local Torch7 style weights (gitignored)
+├── notebooks/               # Companion Google Colab demo notebook
 ├── src/
-│   ├── input_handler.py     # Webcam / video / image input management
-│   ├── task_manager.py      # Task registry, single & combined processing
-│   ├── visualization.py     # Frame display, result grids, FPS overlay
+│   ├── exporters.py         # PNG, JSON metadata & bounded MP4 export helpers
+│   ├── input_handler.py     # Threaded webcam worker, snapshot, video & image I/O
+│   ├── task_manager.py      # Task registry, lifecycle cleanup & Combined execution
+│   ├── ui.py                # Theme CSS, brand header, dashboard & workspace bars
+│   ├── visualization.py     # JPEG-accelerated frame display, grids & FPS overlay
 │   └── tasks/
-│       ├── base_task.py             # Abstract BaseTask interface
-│       ├── object_detection.py      # YOLOv8 detection
-│       ├── instance_segmentation.py # YOLOv8-seg instance masks
-│       ├── semantic_segmentation.py # Per-class colormap overlay
-│       ├── pose_estimation.py       # YOLOv8-pose skeleton
-│       ├── classification.py        # YOLOv8-cls top-K predictions
-│       ├── face_detection.py        # MediaPipe face detection
-│       ├── face_mesh.py             # MediaPipe 468-landmark mesh
-│       ├── hand_tracking.py         # MediaPipe hand landmarks
-│       ├── edge_detection.py        # Canny / Sobel / Laplacian
-│       ├── optical_flow.py          # Farneback dense optical flow
-│       └── style_transfer.py        # OpenCV DNN style transfer
-├── notebooks/
-│   └── Computer_Vision_Studio_Demo.ipynb   # Google Colab demo
-├── assets/
-│   └── README.md            # Instructions for sample assets
+│       ├── base_task.py             # Shared BaseTask interface & boundary helpers
+│       ├── device_utils.py          # Deterministic CUDA/CPU selection & mask alignment
+│       └── ... (11 CV task modules)
 └── tests/
-    └── test_tasks.py        # Unit tests for all tasks
+    ├── test_input_pipeline.py
+    ├── test_live_mediapipe_rendering.py
+    ├── test_runtime_lifecycle.py
+    ├── test_tasks.py
+    ├── test_tasks_accuracy_and_perf.py
+    └── test_ui_and_export.py
 ```
-
-### Extending with new tasks
-
-1. Create a new file in `src/tasks/` extending `BaseTask`.
-2. Implement `get_name()`, `get_icon()`, `get_description()`, `process()`.
-3. Optionally implement `get_settings()` with Streamlit sidebar widgets.
-4. Import and instantiate the class in `src/task_manager.py`.
-
----
-
-## 📓 Google Colab Demo
-
-Click the badge below to open the interactive demo notebook in Google Colab.
-No local installation required!
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Camillo4eyes/computer-vision-studio/blob/main/notebooks/Computer_Vision_Studio_Demo.ipynb)
-
-The notebook demonstrates every task on a sample street-scene image, including:
-- Individual task demos with inline visualisations
-- Combined Mode grid (4 tasks side by side)
-- Video processing and GIF export
-- Google Colab webcam capture
 
 ---
 
 ## 🧪 Tests
 
-```bash
-pytest tests/ -v
-```
+Run the full automated regression suite:
 
-The test suite verifies that every task:
-- Can be instantiated
-- Is a proper `BaseTask` subclass
-- Implements all required interface methods
-- Returns the expected `(np.ndarray, dict)` tuple from `process()`
-- Produces correct output shapes
+```powershell
+.\.venv\Scripts\python.exe -B -m pytest -p no:cacheprovider -v
+```
 
 ---
 
-## 📦 Dependencies
+## 📦 Core Dependencies
 
-| Package | Purpose |
-|---------|---------|
-| `streamlit` | Interactive web UI |
-| `opencv-python` | Frame capture and classical CV algorithms |
-| `ultralytics` | YOLOv8 models (detection, segmentation, pose, classification) |
-| `mediapipe` | Face detection/mesh, hand tracking |
-| `Pillow` | Image loading and format conversion |
-| `numpy` | Array operations |
+| Package | Version | Purpose |
+|---------|---------|---------|
+| `torch` / `torchvision` | `2.16.0+cu132` / `0.29.2+cu132` | CUDA GPU tensor execution and vision operators (or CPU fallback) |
+| `ultralytics` | `8.4.254` (`--no-deps`) | YOLOv8 detection, segmentation, pose estimation, and classification |
+| `opencv-contrib-python` | `4.11.0.86` | Video capture, image codecs, edge detection, optical flow, DNN style transfer |
+| `mediapipe` | `0.10.21` | Face detection, 468-point face mesh, and hand tracking (`mp.solutions`) |
+| `streamlit` | `1.60.0` | Interactive dark-graphite workspace and dashboard UI |
+| `Pillow` / `numpy` | `12.3.0` / `1.26.4` | Image I/O, EXIF handling, and array operations |
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! To add a new CV task or improve the UI:
+Contributions are welcome:
 
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature/my-new-task`
-3. Implement your changes following the architecture above
-4. Add tests in `tests/test_tasks.py`
+3. Implement your changes following the modular `src/tasks/` architecture
+4. Add focused regression tests under `tests/` and verify the full `pytest` suite passes
 5. Open a Pull Request
-
-Please keep code clean, add docstrings, and use type hints where appropriate.
 
 ---
 
 ## 📄 License
 
 This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
-
----
-
-<div align="center">
-Made with ❤️ using Streamlit, OpenCV, YOLOv8 and MediaPipe
-</div>

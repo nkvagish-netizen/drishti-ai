@@ -18,6 +18,11 @@ from config import (
     YOLO_DETECTION_MODEL,
 )
 from src.tasks.base_task import BaseTask
+from src.tasks.device_utils import (
+    load_yolo_model,
+    run_yolo_inference,
+    select_torch_device,
+)
 
 
 class ObjectDetectionTask(BaseTask):
@@ -25,19 +30,26 @@ class ObjectDetectionTask(BaseTask):
 
     def __init__(self) -> None:
         self._model = None
+        self._last_error: Optional[str] = None
+        self._preferred_device: Optional[str] = None
         self._confidence: float = DEFAULT_CONFIDENCE
         self._selected_classes: Optional[List[int]] = None
         self._show_labels: bool = True
         self._show_boxes: bool = True
 
+    def get_execution_device(self) -> str:
+        """Return the active inference device selected for this YOLO task."""
+        return select_torch_device(self._preferred_device)
+
     def _load_model(self):
         """Lazy-load the YOLO model on first use."""
         if self._model is None:
-            try:
-                from ultralytics import YOLO
-                self._model = YOLO(YOLO_DETECTION_MODEL)
-            except Exception as exc:
-                st.error(f"Could not load YOLO detection model: {exc}")
+            model, err = load_yolo_model(YOLO_DETECTION_MODEL)
+            if err is not None:
+                self._set_error(err)
+            else:
+                self._clear_error()
+            self._model = model
         return self._model
 
     # ------------------------------------------------------------------
@@ -88,27 +100,45 @@ class ObjectDetectionTask(BaseTask):
         results_meta: Dict[str, Any] = {"detections": 0, "classes": []}
 
         if model is None:
+            err = self.get_last_error() or "Object detection model failed to load."
+            results_meta["error"] = err
+            results_meta["status"] = "error"
+            self._render_error_overlay(annotated, err)
             return annotated, results_meta
 
         try:
-            results = model(
+            results, actual_device = run_yolo_inference(
+                model,
                 annotated,
+                preferred_device=self._preferred_device,
                 conf=self._confidence,
-                verbose=False,
                 classes=self._selected_classes,
             )
+            results_meta["device"] = actual_device
             boxes = results[0].boxes
-            names = results[0].names
+            names = results[0].names or {}
+            h, w = annotated.shape[:2]
 
             detected_classes = []
             if boxes is not None:
                 for box in boxes:
+                    coords = box.xyxy[0]
+                    clipped = self._clip_bbox(
+                        float(coords[0]),
+                        float(coords[1]),
+                        float(coords[2]),
+                        float(coords[3]),
+                        w,
+                        h,
+                    )
+                    if clipped is None:
+                        continue
+
+                    x1, y1, x2, y2 = clipped
                     cls_id = int(box.cls[0])
                     conf = float(box.conf[0])
                     label = names.get(cls_id, str(cls_id))
                     detected_classes.append(label)
-
-                    x1, y1, x2, y2 = map(int, box.xyxy[0])
                     color = SEGMENTATION_PALETTE[cls_id % len(SEGMENTATION_PALETTE)]
 
                     if self._show_boxes:
@@ -116,24 +146,21 @@ class ObjectDetectionTask(BaseTask):
 
                     if self._show_labels:
                         text = f"{label} {conf:.2f}"
-                        (tw, th), _ = cv2.getTextSize(
-                            text, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 1
-                        )
-                        cv2.rectangle(
-                            annotated, (x1, y1 - th - 6), (x1 + tw + 2, y1), color, -1
-                        )
-                        cv2.putText(
-                            annotated, text, (x1 + 1, y1 - 3),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1, cv2.LINE_AA,
+                        self._draw_clipped_label(
+                            annotated, text, x1, y1, color, y2=y2,
+                            font_scale=0.55, thickness=1,
                         )
 
             results_meta["detections"] = len(detected_classes)
-            results_meta["classes"] = list(set(detected_classes))
+            results_meta["classes"] = list(dict.fromkeys(detected_classes))
+            results_meta["status"] = "ok"
+            self._clear_error()
 
         except Exception as exc:
-            cv2.putText(
-                annotated, f"Error: {exc}", (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2,
-            )
+            err = f"Object detection failed: {exc}"
+            self._set_error(err)
+            results_meta["error"] = err
+            results_meta["status"] = "error"
+            self._render_error_overlay(annotated, err)
 
         return annotated, results_meta

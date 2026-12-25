@@ -1,26 +1,39 @@
-# Computer Vision Studio - Dependencies
-# Python 3.9+
+# DRISHTI AI — Runtime Dependencies (Verified for Python 3.11.9 on Windows x64)
+#
+# IMPORTANT INSTALLATION NOTES:
+# 1. PyTorch CUDA 13.2 wheels (+cu132) are hosted on PyTorch's wheel index, not PyPI:
+#      --extra-index-url https://download.pytorch.org/whl/cu132
+# 2. Do NOT install `opencv-python` alongside `opencv-contrib-python`.
+#    Both share the `cv2` namespace; installing both causes file conflicts.
+# 3. Install `ultralytics==8.4.254` with `--no-deps` AFTER the dependencies below
+#    so pip does not transitively install `opencv-python` over `opencv-contrib-python`.
+#    See ENVIRONMENT.md for exact step-by-step GPU and CPU setup commands.
+# 4. Development/testing dependencies (pytest==9.2.0) are in requirements-dev.txt.
+# 5. Keep comments on their own lines (setup.py parses non-# lines directly).
 
-# Web interface
-streamlit>=1.32.0
+# --- Deep Learning / CUDA 13.2 Stack ---
+torch==2.16.0+cu132
+torchvision==0.29.2+cu132
 
-# Computer Vision
-opencv-python>=4.9.0.80
-opencv-contrib-python>=4.9.0.80
+# --- Core Numerical & Image Processing ---
+numpy==1.26.4
+pillow==12.3.0
 
-# Deep Learning / YOLO
-ultralytics>=8.1.0
+# --- Computer Vision & MediaPipe Compatibility Bounds ---
+opencv-contrib-python==4.11.0.86
+mediapipe==0.10.21
+protobuf==4.25.9
+jax==0.7.1
+jaxlib==0.7.1
+ml-dtypes==0.5.4
 
-# MediaPipe (Google)
-mediapipe>=0.10.9
+# --- Ultralytics YOLO Runtime Dependencies (excludes opencv-python) ---
+psutil==7.2.2
+nvidia-ml-py==13.620.70
+ultralytics-thop==2.2.6
+ultralytics-platform==0.2.21
+ultralytics==8.4.254
 
-# Image Processing
-Pillow>=10.2.0
-numpy>=1.24.0
-
-# Utilities
-tqdm>=4.66.0
-requests>=2.31.0
-
-# Testing
-pytest>=7.4.0
+# --- Web UI & HTTP Utilities ---
+streamlit==1.60.0
+requests==2.34.2

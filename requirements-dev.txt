@@ -1,0 +1,7 @@
+# DRISHTI AI — Development & Testing Dependencies
+# Install after setting up the runtime environment per ENVIRONMENT.md.
+# Note: Use `pip install --no-input pytest==9.2.0` rather than running
+# `pip install -r requirements-dev.txt` blindly without `--no-deps` for ultralytics.
+
+-r requirements.txt
+pytest==9.2.0

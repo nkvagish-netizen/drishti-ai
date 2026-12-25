@@ -23,9 +23,34 @@ if "YOLO_CONFIG_DIR" not in os.environ:
 # ---------------------------------------------------------------------------
 # Application metadata
 # ---------------------------------------------------------------------------
-APP_NAME = "Computer Vision Studio"
-APP_VERSION = "1.0.0"
-APP_ICON = "🎥"
+APP_NAME = "DRISHTI AI"
+APP_DESCRIPTION = "Intelligent Computer Vision Studio"
+APP_TAGLINE = "Real-time perception, segmentation, and spatial vision on GPU and CPU."
+APP_VERSION = "2.0.0"
+APP_ICON = "◈"
+
+# ---------------------------------------------------------------------------
+# Task taxonomy for workspace & dashboard organization
+# ---------------------------------------------------------------------------
+TASK_CATEGORIES = {
+    "Detection and Segmentation": [
+        "Object Detection",
+        "Instance Segmentation",
+        "Semantic Segmentation",
+    ],
+    "Human Understanding": [
+        "Pose Estimation",
+        "Face Detection",
+        "Face Mesh",
+        "Hand Tracking",
+    ],
+    "Image Intelligence": [
+        "Image Classification",
+        "Edge Detection",
+        "Optical Flow",
+        "Style Transfer",
+    ],
+}
 
 # ---------------------------------------------------------------------------
 # Default UI parameters
@@ -43,12 +68,13 @@ FRAME_WIDTH = 640
 FRAME_HEIGHT = 480
 
 # ---------------------------------------------------------------------------
-# YOLO model names
+# YOLO model names & inference device
 # ---------------------------------------------------------------------------
 YOLO_DETECTION_MODEL = "yolov8n.pt"
 YOLO_SEGMENTATION_MODEL = "yolov8n-seg.pt"
 YOLO_POSE_MODEL = "yolov8n-pose.pt"
 YOLO_CLASSIFICATION_MODEL = "yolov8n-cls.pt"
+YOLO_DEVICE = "auto"  # "auto" (prefer CUDA if available), "cuda", or "cpu"
 
 # ---------------------------------------------------------------------------
 # Default drawing colors (BGR for OpenCV)
@@ -109,7 +135,7 @@ SEGMENTATION_PALETTE = [
 
 # ---------------------------------------------------------------------------
 # Style Transfer model URLs (OpenCV DNN)
-# The models are ONNX models from the fast neural style transfer project.
+# Pre-trained Torch7 (.t7) models from the fast neural style transfer project.
 # ---------------------------------------------------------------------------
 STYLE_MODELS = {
     "Mosaic": "https://cs.stanford.edu/people/jcjohns/fast-neural-style/models/instance_norm/mosaic.t7",

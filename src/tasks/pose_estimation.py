@@ -4,7 +4,8 @@ Pose Estimation task using YOLOv8-pose.
 Detects human body keypoints and draws the skeleton on each detected person.
 """
 
-from typing import Any, Dict, Tuple
+import math
+from typing import Any, Dict, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -12,6 +13,11 @@ import streamlit as st
 
 from config import DEFAULT_CONFIDENCE, YOLO_POSE_MODEL
 from src.tasks.base_task import BaseTask
+from src.tasks.device_utils import (
+    load_yolo_model,
+    run_yolo_inference,
+    select_torch_device,
+)
 
 # COCO 17 skeleton connectivity pairs (0-indexed)
 _SKELETON = [
@@ -31,18 +37,26 @@ class PoseEstimationTask(BaseTask):
 
     def __init__(self) -> None:
         self._model = None
+        self._last_error: Optional[str] = None
+        self._preferred_device: Optional[str] = None
         self._confidence: float = DEFAULT_CONFIDENCE
+        self._keypoint_confidence: Optional[float] = None
         self._show_skeleton: bool = True
         self._show_keypoints: bool = True
         self._skeleton_color: Tuple[int, int, int] = (0, 255, 0)
 
+    def get_execution_device(self) -> str:
+        """Return the active inference device selected for this YOLO task."""
+        return select_torch_device(self._preferred_device)
+
     def _load_model(self):
         if self._model is None:
-            try:
-                from ultralytics import YOLO
-                self._model = YOLO(YOLO_POSE_MODEL)
-            except Exception as exc:
-                st.error(f"Could not load YOLO pose model: {exc}")
+            model, err = load_yolo_model(YOLO_POSE_MODEL)
+            if err is not None:
+                self._set_error(err)
+            else:
+                self._clear_error()
+            self._model = model
         return self._model
 
     def get_name(self) -> str:
@@ -58,6 +72,10 @@ class PoseEstimationTask(BaseTask):
         self._confidence = st.sidebar.slider(
             "Confidence threshold", 0.0, 1.0, DEFAULT_CONFIDENCE, 0.05,
             key="pose_conf",
+        )
+        self._keypoint_confidence = st.sidebar.slider(
+            "Keypoint confidence threshold", 0.0, 1.0, DEFAULT_CONFIDENCE, 0.05,
+            key="pose_kp_conf",
         )
         self._show_skeleton = st.sidebar.checkbox(
             "Show skeleton lines", True, key="pose_skeleton"
@@ -85,43 +103,118 @@ class PoseEstimationTask(BaseTask):
         meta: Dict[str, Any] = {"persons": 0}
 
         if model is None:
+            err = self.get_last_error() or "Pose estimation model failed to load."
+            meta["error"] = err
+            meta["status"] = "error"
+            self._render_error_overlay(annotated, err)
             return annotated, meta
 
         try:
-            results = model(annotated, conf=self._confidence, verbose=False)
+            results, actual_device = run_yolo_inference(
+                model,
+                annotated,
+                preferred_device=self._preferred_device,
+                conf=self._confidence,
+            )
+            meta["device"] = actual_device
             res = results[0]
+            h, w = annotated.shape[:2]
+            kp_thresh = (
+                self._confidence
+                if self._keypoint_confidence is None
+                else float(self._keypoint_confidence)
+            )
+            visible_keypoints = 0
 
             if res.keypoints is not None:
-                kpts_all = res.keypoints.xy.cpu().numpy()  # (N, 17, 2)
-                kpts_conf = res.keypoints.conf
-                if kpts_conf is not None:
-                    kpts_conf = kpts_conf.cpu().numpy()
+                xy_obj = getattr(res.keypoints, "xy", None)
+                xyn_obj = getattr(res.keypoints, "xyn", None)
+                if xy_obj is not None:
+                    kpts_all = xy_obj.cpu().numpy() if hasattr(xy_obj, "cpu") else np.asarray(xy_obj)
+                    orig_shape = getattr(res, "orig_shape", None)
+                    if orig_shape is not None and len(orig_shape) >= 2:
+                        oh, ow = float(orig_shape[0]), float(orig_shape[1])
+                        if oh > 0 and ow > 0 and (int(oh), int(ow)) != (h, w):
+                            kpts_all = kpts_all.astype(np.float32, copy=True)
+                            kpts_all[..., 0] *= w / ow
+                            kpts_all[..., 1] *= h / oh
+                elif xyn_obj is not None:
+                    kpts_norm = xyn_obj.cpu().numpy() if hasattr(xyn_obj, "cpu") else np.asarray(xyn_obj)
+                    kpts_all = kpts_norm.astype(np.float32, copy=True)
+                    kpts_all[..., 0] *= w
+                    kpts_all[..., 1] *= h
+                else:
+                    kpts_all = np.empty((0, 0, 2), dtype=np.float32)
+
+                kpts_conf_obj = getattr(res.keypoints, "conf", None)
+                if kpts_conf_obj is not None:
+                    kpts_conf = (
+                        kpts_conf_obj.cpu().numpy()
+                        if hasattr(kpts_conf_obj, "cpu")
+                        else np.asarray(kpts_conf_obj)
+                    )
+                else:
+                    kpts_conf = None
 
                 meta["persons"] = len(kpts_all)
 
-                for person_kpts in kpts_all:
-                    # Draw skeleton lines
+                for person_idx, person_kpts in enumerate(kpts_all):
+                    person_conf = (
+                        kpts_conf[person_idx]
+                        if kpts_conf is not None and person_idx < len(kpts_conf)
+                        else None
+                    )
+                    valid_pts: Dict[int, Tuple[int, int]] = {}
+                    for kp_idx, kp in enumerate(person_kpts):
+                        if person_conf is not None and kp_idx < len(person_conf):
+                            conf_val = float(person_conf[kp_idx])
+                            if not math.isfinite(conf_val) or conf_val < kp_thresh:
+                                continue
+
+                        kx = float(kp[0])
+                        ky = float(kp[1])
+                        if not (math.isfinite(kx) and math.isfinite(ky)):
+                            continue
+                        # Reject undetected origin placeholders when confidence is absent.
+                        if person_conf is None and kx <= 0.0 and ky <= 0.0:
+                            continue
+                        if kx < 0.0 or ky < 0.0 or kx >= float(w) or ky >= float(h):
+                            continue
+
+                        px = min(w - 1, max(0, int(round(kx))))
+                        py = min(h - 1, max(0, int(round(ky))))
+                        valid_pts[kp_idx] = (px, py)
+
+                    visible_keypoints += len(valid_pts)
+
+                    # Draw skeleton lines only when both endpoints are reliable and in bounds
                     if self._show_skeleton:
                         for (a, b) in _SKELETON:
-                            if a < len(person_kpts) and b < len(person_kpts):
-                                xa, ya = int(person_kpts[a][0]), int(person_kpts[a][1])
-                                xb, yb = int(person_kpts[b][0]), int(person_kpts[b][1])
-                                if xa > 0 and ya > 0 and xb > 0 and yb > 0:
-                                    cv2.line(annotated, (xa, ya), (xb, yb),
-                                             self._skeleton_color, 2, cv2.LINE_AA)
+                            if a in valid_pts and b in valid_pts:
+                                cv2.line(
+                                    annotated,
+                                    valid_pts[a],
+                                    valid_pts[b],
+                                    self._skeleton_color,
+                                    2,
+                                    cv2.LINE_AA,
+                                )
 
-                    # Draw keypoint dots
+                    # Draw reliable keypoint dots
                     if self._show_keypoints:
-                        for kp in person_kpts:
-                            x, y = int(kp[0]), int(kp[1])
-                            if x > 0 and y > 0:
-                                cv2.circle(annotated, (x, y), 4, (0, 0, 255), -1)
-                                cv2.circle(annotated, (x, y), 4, (255, 255, 255), 1)
+                        for px, py in valid_pts.values():
+                            cv2.circle(annotated, (px, py), 4, (0, 0, 255), -1)
+                            cv2.circle(annotated, (px, py), 4, (255, 255, 255), 1)
+
+            meta["keypoints"] = visible_keypoints
+            meta["status"] = "ok"
+            self._clear_error()
 
         except Exception as exc:
-            cv2.putText(
-                annotated, f"Error: {exc}", (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2,
-            )
+            err = f"Pose estimation failed: {exc}"
+            self._set_error(err)
+            meta["error"] = err
+            meta["status"] = "error"
+            self._render_error_overlay(annotated, err)
 
         return annotated, meta

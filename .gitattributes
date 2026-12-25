@@ -1,0 +1,27 @@
+# Zero-touch text normalization for Windows/Unix contributors without rewriting existing binaries.
+* text=auto
+
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.toml text eol=lf
+*.ipynb text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+LICENSE text eol=lf
+
+# Binary assets and model weights
+*.pt binary
+*.pth binary
+*.onnx binary
+*.t7 binary
+*.tflite binary
+*.task binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.mp4 binary
+*.avi binary
+*.mov binary
+*.mkv binary

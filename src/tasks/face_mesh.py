@@ -4,7 +4,7 @@ Face Mesh task using MediaPipe Face Mesh.
 Draws 468 facial landmarks and optional mesh tessellation on detected faces.
 """
 
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -18,23 +18,47 @@ class FaceMeshTask(BaseTask):
 
     def __init__(self) -> None:
         self._face_mesh = None
+        self._mp_fm = None
+        self._mp_drawing_styles = None
+        self._contour_styles = None
+        self._last_error: Optional[str] = None
         self._draw_mesh: bool = True
         self._draw_contours: bool = True
         self._mesh_color: Tuple[int, int, int] = (0, 200, 120)
+
+    def close(self) -> None:
+        """Idempotently release the MediaPipe FaceMesh graph."""
+        self._close_attr("_face_mesh")
+
+    def _ensure_mp_helpers(self) -> None:
+        """Cache MediaPipe topology and default contour styles lazily."""
+        if self._mp_fm is not None and self._contour_styles is not None:
+            return
+        try:
+            import mediapipe as mp
+
+            self._mp_fm = mp.solutions.face_mesh
+            self._mp_drawing_styles = mp.solutions.drawing_styles
+            self._contour_styles = self._mp_drawing_styles.get_default_face_mesh_contours_style()
+        except Exception:
+            self._contour_styles = self._contour_styles or {}
 
     def _load_model(self):
         if self._face_mesh is None:
             try:
                 import mediapipe as mp
                 self._mp_fm = mp.solutions.face_mesh
+                self._mp_drawing_styles = mp.solutions.drawing_styles
+                self._contour_styles = self._mp_drawing_styles.get_default_face_mesh_contours_style()
                 self._face_mesh = self._mp_fm.FaceMesh(
                     max_num_faces=5,
                     refine_landmarks=True,
                     min_detection_confidence=0.5,
                     min_tracking_confidence=0.5,
                 )
+                self._clear_error()
             except Exception as exc:
-                st.error(f"Could not load MediaPipe face mesh: {exc}")
+                self._set_error(f"Could not load MediaPipe face mesh: {exc}")
         return self._face_mesh
 
     def get_name(self) -> str:
@@ -70,51 +94,64 @@ class FaceMeshTask(BaseTask):
     def process(self, frame: np.ndarray) -> Tuple[np.ndarray, Dict[str, Any]]:
         model = self._load_model()
         annotated = self._ensure_bgr(frame)
-        meta: Dict[str, Any] = {"faces": 0}
+        meta: Dict[str, Any] = {"faces": 0, "device": "cpu"}
 
         if model is None:
+            err = self.get_last_error() or "MediaPipe face mesh failed to load."
+            meta["error"] = err
+            meta["status"] = "error"
+            self._render_error_overlay(annotated, err)
             return annotated, meta
 
         try:
-            import mediapipe as mp
-            mp_drawing = mp.solutions.drawing_utils
-            mp_drawing_styles = mp.solutions.drawing_styles
-            mp_fm = mp.solutions.face_mesh
-
+            self._ensure_mp_helpers()
             rgb = cv2.cvtColor(annotated, cv2.COLOR_BGR2RGB)
+            rgb.flags.writeable = False
             results = model.process(rgb)
 
-            if results.multi_face_landmarks:
-                meta["faces"] = len(results.multi_face_landmarks)
-                draw_spec = mp_drawing.DrawingSpec(
-                    color=self._mesh_color, thickness=1, circle_radius=1
+            multi_faces = getattr(results, "multi_face_landmarks", None)
+            if multi_faces:
+                meta["faces"] = len(multi_faces)
+                tess_conns = (
+                    self._mp_fm.FACEMESH_TESSELATION if self._mp_fm is not None else None
+                )
+                contour_conns = (
+                    self._mp_fm.FACEMESH_CONTOURS if self._mp_fm is not None else None
                 )
 
-                for face_lm in results.multi_face_landmarks:
+                for face_lm in multi_faces:
                     if self._draw_mesh:
-                        mp_drawing.draw_landmarks(
-                            image=annotated,
-                            landmark_list=face_lm,
-                            connections=mp_fm.FACEMESH_TESSELATION,
-                            landmark_drawing_spec=None,
-                            connection_drawing_spec=mp_drawing.DrawingSpec(
-                                color=self._mesh_color, thickness=1
-                            ),
+                        self._draw_landmark_overlay(
+                            annotated,
+                            face_lm,
+                            connections=tess_conns,
+                            draw_landmarks=tess_conns is None,
+                            draw_connections=True,
+                            line_color=self._mesh_color,
+                            line_thickness=1,
+                            radius=2,
                         )
                     if self._draw_contours:
-                        mp_drawing.draw_landmarks(
-                            image=annotated,
-                            landmark_list=face_lm,
-                            connections=mp_fm.FACEMESH_CONTOURS,
-                            landmark_drawing_spec=None,
-                            connection_drawing_spec=mp_drawing_styles
-                            .get_default_face_mesh_contours_style(),
+                        self._draw_landmark_overlay(
+                            annotated,
+                            face_lm,
+                            connections=contour_conns,
+                            draw_landmarks=contour_conns is None,
+                            draw_connections=True,
+                            line_color=(255, 255, 255),
+                            line_thickness=1,
+                            radius=2,
+                            connection_styles=self._contour_styles,
                         )
 
+            meta["status"] = "ok"
+            self._clear_error()
+
         except Exception as exc:
-            cv2.putText(
-                annotated, f"Error: {exc}", (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2,
-            )
+            err = f"Face mesh failed: {exc}"
+            self._set_error(err)
+            meta["error"] = err
+            meta["status"] = "error"
+            self._render_error_overlay(annotated, err)
 
         return annotated, meta
